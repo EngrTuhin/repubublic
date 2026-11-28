@@ -151,44 +151,41 @@ export function calculateMotorPremium(setValue, getValues, raw = null) {
     );
 
     const isOnClaim =
-      isTrue(getVal("ncb_1st_year")) ||
       isTrue(getVal("claim_loading_1st_time")) ||
       isTrue(getVal("claim_loading_2nd_time")) ||
       isTrue(getVal("claim_loading_3rd_time"));
 
-    // Claim Loading:
-    // 3rd time: 40%; 2nd time: 30%; 1st time: 0%; all off on claim: 50%
+    // Claim Loading: Exactly 1 claim: 30%; Exactly 2 claims: 40%; Exactly 3 claims: 50%; 0 claims: 0%
     if (hasPrevInsurance && isOnClaim) {
       if (isTrue(getVal("claim_loading_3rd_time"))) {
-        const loadPct = parseRate(getVal("claim_loading_2nd_time_rate"), 40);
-        claimLoading = Number(((basicOwnDamage * loadPct) / 100).toFixed(2));
-      } else if (isTrue(getVal("claim_loading_2nd_time"))) {
-        const loadPct = parseRate(getVal("claim_loading_1st_time_rate"), 30);
-        claimLoading = Number(((basicOwnDamage * loadPct) / 100).toFixed(2));
-      } else if (isTrue(getVal("claim_loading_1st_time"))) {
-        claimLoading = 0;
-      } else {
         const loadPct = parseRate(getVal("claim_loading_3rd_time_rate"), 50);
         claimLoading = Number(((basicOwnDamage * loadPct) / 100).toFixed(2));
+      } else if (isTrue(getVal("claim_loading_2nd_time"))) {
+        const loadPct = parseRate(getVal("claim_loading_2nd_time_rate"), 40);
+        claimLoading = Number(((basicOwnDamage * loadPct) / 100).toFixed(2));
+      } else if (isTrue(getVal("claim_loading_1st_time"))) {
+        const loadPct = parseRate(getVal("claim_loading_1st_time_rate"), 30);
+        claimLoading = Number(((basicOwnDamage * loadPct) / 100).toFixed(2));
+      } else {
+        claimLoading = 0;
       }
     } else {
       claimLoading = 0;
     }
 
-    // No Claim Bonus (NCB) Discount:
-    // 3rd year: 40%; 2nd year: 30%; 1st year: 0%; all off on previous insurance: 50%
-    if (hasPrevInsurance) {
+    // No Claim Bonus (NCB) Discount: 1st year: 30%; 2nd year: 40%; 3rd year: 50%; none checked: 0%
+    if (hasPrevInsurance && !isOnClaim) {
       if (isTrue(getVal("ncb_3rd_year"))) {
-        const ncbPct = parseRate(getVal("ncb_2nd_year_rate"), 40);
-        ncbDiscount = Number(((basicOwnDamage * ncbPct) / 100).toFixed(2));
-      } else if (isTrue(getVal("ncb_2nd_year"))) {
-        const ncbPct = parseRate(getVal("ncb_1st_year_rate"), 30);
-        ncbDiscount = Number(((basicOwnDamage * ncbPct) / 100).toFixed(2));
-      } else if (isTrue(getVal("ncb_1st_year")) || isOnClaim) {
-        ncbDiscount = 0;
-      } else {
         const ncbPct = parseRate(getVal("ncb_3rd_year_rate"), 50);
         ncbDiscount = Number(((basicOwnDamage * ncbPct) / 100).toFixed(2));
+      } else if (isTrue(getVal("ncb_2nd_year"))) {
+        const ncbPct = parseRate(getVal("ncb_2nd_year_rate"), 40);
+        ncbDiscount = Number(((basicOwnDamage * ncbPct) / 100).toFixed(2));
+      } else if (isTrue(getVal("ncb_1st_year"))) {
+        const ncbPct = parseRate(getVal("ncb_1st_year_rate"), 30);
+        ncbDiscount = Number(((basicOwnDamage * ncbPct) / 100).toFixed(2));
+      } else {
+        ncbDiscount = 0;
       }
     } else {
       ncbDiscount = 0;

@@ -46,8 +46,20 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
   );
 
   // React Hook Form
-  const form = useForm({ defaultValues });
-  const { register, handleSubmit: hookFormSubmit, reset, setValue } = form;
+  const form = useForm({
+    defaultValues,
+    mode: "onSubmit",
+    reValidateMode: "onChange",
+  });
+  const {
+    register,
+    handleSubmit: hookFormSubmit,
+    reset,
+    setValue,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = form;
 
   // Modal & Notification State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -65,7 +77,10 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
     isFetching,
     refetch,
     error: queryError,
-  } = useGetGlobalListQuery({ endpoint: cleanEndpoint, params: combinedParams });
+  } = useGetGlobalListQuery(
+    { endpoint: cleanEndpoint, params: combinedParams },
+    { refetchOnMountOrArgChange: true }
+  );
 
   const [createItem, { isLoading: isCreating }] = useCreateGlobalItemMutation();
   const [updateItem, { isLoading: isUpdating }] = useUpdateGlobalItemMutation();
@@ -80,9 +95,9 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
   };
 
   // Modal Handlers
-  const openCreateModal = () => {
+  const openCreateModal = (initialData?: Record<string, any>) => {
     setEditingItem(null);
-    reset(defaultValues);
+    reset({ ...defaultValues, ...(initialData || {}) });
     setIsModalOpen(true);
     setSuccessMessage(null);
     setErrorMessage(null);
@@ -97,6 +112,21 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
         formattedItem.status = 1;
       } else if (formattedItem.status === "false") {
         formattedItem.status = 0;
+      }
+    }
+    // Auto-normalize common media and file alias keys from API
+    if (formattedItem) {
+      if (!formattedItem.image_url && formattedItem.thumbnail_url) {
+        formattedItem.image_url = formattedItem.thumbnail_url;
+      }
+      if (!formattedItem.thumbnail_url && formattedItem.image_url) {
+        formattedItem.thumbnail_url = formattedItem.image_url;
+      }
+      if (!formattedItem.advertisement_url && formattedItem.advertisement_image) {
+        formattedItem.advertisement_url = formattedItem.advertisement_image;
+      }
+      if (!formattedItem.advertisement_image && formattedItem.advertisement_url) {
+        formattedItem.advertisement_image = formattedItem.advertisement_url;
       }
     }
     if (transformEditData) {
@@ -151,8 +181,20 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
     } catch (err: any) {
       const msg = err?.data?.message || err?.error || "An error occurred while saving record.";
       setErrorMessage(msg);
+      if (err?.data?.errors && typeof err.data.errors === "object") {
+        Object.entries(err.data.errors).forEach(([fieldKey, errList]: [string, any]) => {
+          const firstErr = Array.isArray(errList) ? errList[0] : String(errList);
+          setError(fieldKey as any, { type: "server", message: firstErr });
+        });
+      }
       if (onError) onError(isEdit ? "update" : "create", err);
     }
+  };
+
+  // Form Invalid Submission Handler (Missing/Invalid required fields)
+  const onInvalid = (formErrors: any) => {
+    console.warn("Form validation failed for required fields:", formErrors);
+    setErrorMessage("Please complete all required fields marked with * before submitting.");
   };
 
   // Delete Action Handler
@@ -206,13 +248,17 @@ export function useGlobal(endpoint: string, options: UseGlobalOptions = {}) {
 
     // Action Handlers
     handleDelete,
-    handleSubmit: hookFormSubmit(onSubmit),
+    handleSubmit: hookFormSubmit(onSubmit, onInvalid),
 
     // React Hook Form
     form,
     register,
     reset,
     setValue,
+    setError,
+    clearErrors,
+    errors,
+    formState: form.formState,
   };
 }
 

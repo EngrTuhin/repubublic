@@ -1,5 +1,25 @@
 import { baseApi } from "../api/baseApi";
 
+const documentInvalidateTags = (result, error, arg) => {
+  const id = arg?.id ?? (typeof arg === "string" || typeof arg === "number" ? arg : undefined);
+  const tags = [
+    { type: "Document", id: "LIST" },
+    { type: "MotorUnderwriting", id: "LIST" },
+    { type: "OmpUnderwriting", id: "LIST" },
+    { type: "PaUnderwriting", id: "LIST" },
+    { type: "GlobalSetup", id: "LIST" },
+    "Document",
+    "MotorUnderwriting",
+    "OmpUnderwriting",
+    "PaUnderwriting",
+    "GlobalSetup",
+  ];
+  if (id) {
+    tags.push({ type: "Document", id });
+  }
+  return tags;
+};
+
 export const documentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getDocuments: builder.query({
@@ -24,11 +44,7 @@ export const documentsApi = baseApi.injectEndpoints({
         method: "POST",
         body: formData,
       }),
-      invalidatesTags: [
-        { type: "Document", id: "LIST" },
-        { type: "MotorUnderwriting" },
-        { type: "OmpUnderwriting" },
-      ],
+      invalidatesTags: (result, error, arg) => documentInvalidateTags(result, error, arg),
     }),
     approveDocument: builder.mutation({
       query: ({ id, remarks }) => ({
@@ -36,12 +52,7 @@ export const documentsApi = baseApi.injectEndpoints({
         method: "POST",
         body: { remarks },
       }),
-      invalidatesTags: (result, error, { id }) => [
-        { type: "Document", id: "LIST" },
-        { type: "Document", id },
-        { type: "MotorUnderwriting" },
-        { type: "OmpUnderwriting" },
-      ],
+      invalidatesTags: (result, error, arg) => documentInvalidateTags(result, error, arg),
     }),
     rejectDocument: builder.mutation({
       query: ({ id, remarks }) => ({
@@ -49,12 +60,7 @@ export const documentsApi = baseApi.injectEndpoints({
         method: "POST",
         body: { remarks },
       }),
-      invalidatesTags: (result, error, { id }) => [
-        { type: "Document", id: "LIST" },
-        { type: "Document", id },
-        { type: "MotorUnderwriting" },
-        { type: "OmpUnderwriting" },
-      ],
+      invalidatesTags: (result, error, arg) => documentInvalidateTags(result, error, arg),
     }),
     updateDocumentStatus: builder.mutation({
       query: ({ id, status, remarks }) => ({
@@ -62,19 +68,14 @@ export const documentsApi = baseApi.injectEndpoints({
         method: "PUT",
         body: { status, remarks },
       }),
-      invalidatesTags: (result, error, { id }) => [
-        { type: "Document", id: "LIST" },
-        { type: "Document", id },
-        { type: "MotorUnderwriting" },
-        { type: "OmpUnderwriting" },
-      ],
+      invalidatesTags: (result, error, arg) => documentInvalidateTags(result, error, arg),
     }),
     deleteDocument: builder.mutation({
       query: (id) => ({
         url: `/v1/documents/${id}`,
         method: "DELETE",
       }),
-      invalidatesTags: [{ type: "Document", id: "LIST" }, { type: "MotorUnderwriting" }, { type: "OmpUnderwriting" }],
+      invalidatesTags: (result, error, arg) => documentInvalidateTags(result, error, arg),
     }),
   }),
   overrideExisting: true,

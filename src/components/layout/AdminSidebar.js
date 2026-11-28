@@ -42,29 +42,56 @@ export default function AdminSidebar() {
   const [mounted, setMounted] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
 
-  // Normalize items list & filter out products disabled in System Settings
+  const isSuperAdmin =
+    state.currentUser?.role === "super admin" ||
+    state.currentUser?.role === "super_admin";
+
+  const can = state.can || (() => true);
+
+  // Normalize items list & filter out products disabled in System Settings & unauthorized items
   const menuItems = React.useMemo(() => {
     const rawItems = menuConfig.flatMap((entry) => (entry.items ? entry.items : entry));
 
-    return rawItems.map((item) => {
-      if (item.id === "underwriting" && item.children) {
-        const filteredChildren = item.children.filter((child) => {
-          if (child.id === "uw-motor-vehicle" && settings.enable_motor_insurance === "false") {
-            return false;
-          }
-          if (child.id === "uw-omp" && settings.enable_omp_insurance === "false") {
-            return false;
-          }
-          if (child.id === "uw-personal-accident" && settings.enable_pa_insurance === "false") {
-            return false;
-          }
-          return true;
-        });
-        return { ...item, children: filteredChildren };
+    const filterNode = (node) => {
+      // 1. Super admin only restriction
+      if (node.superAdminOnly && !isSuperAdmin) return null;
+
+      // 2. Explicit permission restriction
+      if (node.permission && !can(node.permission)) return null;
+
+      // 3. Children filtering
+      if (node.children && node.children.length > 0) {
+        const validChildren = node.children
+          .map(filterNode)
+          .filter(Boolean)
+          .filter((child) => {
+            if (node.id === "underwriting") {
+              if (child.id === "uw-motor-vehicle" && settings.enable_motor_insurance === "false") {
+                return false;
+              }
+              if (child.id === "uw-omp" && settings.enable_omp_insurance === "false") {
+                return false;
+              }
+              if (child.id === "uw-personal-accident" && settings.enable_pa_insurance === "false") {
+                return false;
+              }
+            }
+            return true;
+          });
+
+        // If it had children but all were filtered out, hide parent unless it has standalone permission
+        if (validChildren.length === 0 && !node.permission) {
+          return null;
+        }
+
+        return { ...node, children: validChildren };
       }
-      return item;
-    });
-  }, [settings]);
+
+      return node;
+    };
+
+    return rawItems.map(filterNode).filter(Boolean);
+  }, [settings, isSuperAdmin, can]);
 
   // Track expanded items - default to empty array (active route folders expanded automatically)
   const [expandedItems, setExpandedItems] = useState([]);
@@ -87,23 +114,29 @@ export default function AdminSidebar() {
     const activeIds = [];
 
     const checkItem = (item) => {
+      const [itemPath] = (item.href || "").split("?");
       const isMatched =
         item.href === pathname ||
-        (item.href !== "/dashboard" && pathname.startsWith(item.href));
+        itemPath === pathname ||
+        (itemPath !== "/dashboard" && pathname.startsWith(itemPath));
       if (isMatched) {
         activeIds.push(item.id);
       }
       if (item.children) {
         item.children.forEach((child) => {
+          const [childPath] = (child.href || "").split("?");
           const childMatched =
-            child.href === pathname || pathname.startsWith(child.href);
+            child.href === pathname ||
+            childPath === pathname ||
+            pathname.startsWith(childPath);
           if (childMatched) {
             activeIds.push(item.id);
             activeIds.push(child.id);
           }
           if (child.children) {
             child.children.forEach((gc) => {
-              if (gc.href === pathname) {
+              const [gcPath] = (gc.href || "").split("?");
+              if (gc.href === pathname || gcPath === pathname) {
                 activeIds.push(item.id);
                 activeIds.push(child.id);
                 activeIds.push(gc.id);
@@ -158,10 +191,20 @@ export default function AdminSidebar() {
 
   // Check if a path is active
   const isPathActive = (href) => {
-    if (href === "/dashboard") {
+    if (!href) return false;
+    const [pathPart, queryPart] = href.split("?");
+    if (queryPart) {
+      const currentQuery = typeof window !== "undefined" ? window.location.search : "";
+      if (pathname === pathPart) {
+        if (!currentQuery && queryPart === "tab=company") return true;
+        return currentQuery.includes(queryPart);
+      }
+      return false;
+    }
+    if (pathPart === "/dashboard") {
       return pathname === "/dashboard";
     }
-    return pathname.startsWith(href);
+    return pathname.startsWith(pathPart);
   };
 
   // Helper to check if any child/grandchild of a menu item is active

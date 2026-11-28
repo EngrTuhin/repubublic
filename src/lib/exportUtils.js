@@ -3,7 +3,11 @@
  * Supports Excel (.csv download) and Printable PDF Export
  */
 
-export function exportToExcel(columns = [], rows = [], filename = "republic_insurance_report") {
+export function exportToExcel(
+  columns = [],
+  rows = [],
+  filename = "republic_insurance_report",
+) {
   if (!rows || !rows.length) {
     if (typeof window !== "undefined") {
       alert("No data available to export.");
@@ -15,13 +19,17 @@ export function exportToExcel(columns = [], rows = [], filename = "republic_insu
 
   // Header row
   if (columns && columns.length) {
-    csvRows.push(columns.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","));
+    csvRows.push(
+      columns.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","),
+    );
   }
 
   // Data rows
   rows.forEach((row) => {
     const values = Array.isArray(row) ? row : Object.values(row);
-    csvRows.push(values.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+    csvRows.push(
+      values.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","),
+    );
   });
 
   const csvString = csvRows.join("\n");
@@ -38,7 +46,12 @@ export function exportToExcel(columns = [], rows = [], filename = "republic_insu
   document.body.removeChild(link);
 }
 
-export function exportToPDF(reportTitle, columns = [], rows = [], summary = {}) {
+export function exportToPDF(
+  reportTitle,
+  columns = [],
+  rows = [],
+  summary = {},
+) {
   if (typeof window === "undefined") return;
 
   const printWindow = window.open("", "_blank", "width=900,height=700");
@@ -51,23 +64,37 @@ export function exportToPDF(reportTitle, columns = [], rows = [], summary = {}) 
     .map(([k, v]) => `<div><strong>${k}:</strong> ${v}</div>`)
     .join("");
 
-  const columnsHtml = columns.map((col) => `<th style="padding: 10px; border: 1px solid #CBD5E1; background: #F1F5F9; font-size: 12px; font-weight: bold; text-align: left;">${col}</th>`).join("");
+  const columnsHtml = columns
+    .map(
+      (col) =>
+        `<th style="padding: 10px; border: 1px solid #CBD5E1; background: #F1F5F9; font-size: 12px; font-weight: bold; text-align: left;">${col}</th>`,
+    )
+    .join("");
 
   const rowsHtml = rows
     .map((row) => {
       const values = Array.isArray(row) ? row : Object.values(row);
-      const cells = values.map((val) => `<td style="padding: 8px 10px; border: 1px solid #E2E8F0; font-size: 12px;">${val ?? "-"}</td>`).join("");
+      const cells = values
+        .map(
+          (val) =>
+            `<td style="padding: 8px 10px; border: 1px solid #E2E8F0; font-size: 12px;">${val ?? "-"}</td>`,
+        )
+        .join("");
       return `<tr>${cells}</tr>`;
     })
     .join("");
 
-  const dateStr = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const dateStr = new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 
   const htmlContent = `
     <!DOCTYPE html>
     <html>
       <head>
-        <title>${reportTitle} - Republic Insurance Limited</title>
+        <title>${reportTitle} - Republic Insurance PLC</title>
         <style>
           body { font-family: Arial, sans-serif; margin: 30px; color: #0F172A; }
           .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1E3A8A; padding-bottom: 15px; margin-bottom: 20px; }
@@ -86,7 +113,7 @@ export function exportToPDF(reportTitle, columns = [], rows = [], summary = {}) 
       <body>
         <div class="header">
           <div>
-            <div class="company-title">REPUBLIC INSURANCE LIMITED</div>
+            <div class="company-title">Republic Insurance PLC</div>
             <div class="report-title">${reportTitle}</div>
           </div>
           <div class="meta">
@@ -107,7 +134,7 @@ export function exportToPDF(reportTitle, columns = [], rows = [], summary = {}) 
         </table>
 
         <div class="footer">
-          Republic Insurance Limited • Official Executive Management Report
+          Republic Insurance PLC • Official Executive Management Report
         </div>
 
         <script>

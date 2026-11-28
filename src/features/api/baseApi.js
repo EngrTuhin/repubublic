@@ -10,6 +10,7 @@ const rawBaseQuery = fetchBaseQuery({
       headers.set("Authorization", `Bearer ${session.accessToken}`);
     }
     headers.set("Accept", "application/json");
+    headers.set("X-Client-Platform", "web");
     return headers;
   },
 });
@@ -17,8 +18,18 @@ const rawBaseQuery = fetchBaseQuery({
 const baseQueryWithReauth = async (args, api, extraOptions) => {
   let result = await rawBaseQuery(args, api, extraOptions);
   if (result.error && result.error.status === 401) {
-    if (typeof window !== "undefined" && window.location.pathname !== "/" && window.location.pathname !== "/login") {
-      signOut({ callbackUrl: "/" });
+    const freshSession = await getSession();
+    if (freshSession?.accessToken && !freshSession?.error) {
+      result = await rawBaseQuery(args, api, extraOptions);
+    }
+    if (result.error && result.error.status === 401) {
+      if (
+        typeof window !== "undefined" &&
+        window.location.pathname !== "/" &&
+        window.location.pathname !== "/login"
+      ) {
+        signOut({ callbackUrl: "/" });
+      }
     }
   }
   return result;
@@ -27,6 +38,17 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["MotorUnderwriting", "PaUnderwriting", "OmpUnderwriting", "Document", "Claims", "DashboardStats"],
+  tagTypes: [
+    "MotorUnderwriting",
+    "PaUnderwriting",
+    "OmpUnderwriting",
+    "Document",
+    "Claims",
+    "DashboardStats",
+    "GlobalSetup",
+    "Users",
+    "Departments",
+    "Designations",
+  ],
   endpoints: () => ({}),
 });

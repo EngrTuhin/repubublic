@@ -11,6 +11,8 @@ import {
 
 import { calculateMotorPremium } from "./calculations/motorCalculations";
 import { fetchTariffRates } from "./config/fields";
+import { splitBillNo } from "@/components/form/fields/BillNoInput";
+import { useGetDocumentsQuery } from "@/features/documents/documentsApi";
 
 export function useMotorUnderwriting(id) {
   const router = useRouter();
@@ -56,14 +58,19 @@ export function useMotorUnderwriting(id) {
       edate: "",
       driver_qty: "1",
       driver_rate: "",
+      driver_liability: "0",
       passenger_qty: "0",
       passenger_rate: "",
+      passenger_liability: "0",
       helper_qty: "0",
       helper_rate: "",
+      helper_liability: "0",
       conductor_qty: "0",
       conductor_rate: "",
+      conductor_liability: "0",
       supervisor_qty: "0",
       supervisor_rate: "",
+      supervisor_liability: "0",
       has_tracker: false,
       has_technometer: false,
       cycloned: true,
@@ -144,6 +151,18 @@ export function useMotorUnderwriting(id) {
     skip: !id,
   });
 
+  const { data: docsData } = useGetDocumentsQuery(
+    { documentable_type: "PremBill", documentable_id: id },
+    { skip: !id }
+  );
+
+  const watchedStatus = watch("status");
+  useEffect(() => {
+    if (watchedStatus !== "Approved") {
+      formMethods.clearErrors("bill_no");
+    }
+  }, [watchedStatus]);
+
   const [createMotorUnderwriting, { isLoading: isCreating }] = useCreateMotorUnderwritingMutation();
   const [updateMotorUnderwriting, { isLoading: isUpdating }] = useUpdateMotorUnderwritingMutation();
 
@@ -152,9 +171,27 @@ export function useMotorUnderwriting(id) {
     if (existingData) {
       const record = existingData.data || existingData;
       const rawCov = record.coverage_type || record.cert_type || record.ttgroup;
-      const covArray = Array.isArray(rawCov)
-        ? rawCov
-        : (rawCov ? [rawCov] : ["Comprehensive"]);
+      let normalizedCov = "Comprehensive";
+      const rawCovStr = String(Array.isArray(rawCov) ? rawCov[0] : rawCov || "").toLowerCase();
+      if (rawCovStr.includes("liability") || rawCovStr.includes("act")) {
+        normalizedCov = "Act Liability Insurance";
+      } else {
+        normalizedCov = "Comprehensive";
+      }
+
+      const rawCer = String(record.motor_cer_type || "").toLowerCase();
+      let normalizedCer = "Private Vehicle";
+      if (rawCer.includes("commercial") || rawCer.includes("cv")) {
+        normalizedCer = "Commercial Vehicle";
+      } else if (rawCer.includes("motorcycle") || rawCer.includes("scooter") || rawCer === "mc") {
+        normalizedCer = "Motorcycle";
+      } else if (record.motor_cer_type && ["Private Vehicle", "Commercial Vehicle", "Motorcycle"].includes(record.motor_cer_type)) {
+        normalizedCer = record.motor_cer_type;
+      }
+
+      const clientName = record.cl_name || record.titlename || record.user?.name || "";
+      const clientCode = record.clientcode || record.idno || "";
+      const userId = record.user_id || record.user?.id || "";
 
       const hasPrev = Boolean(
         record.hasPreviousInsurance ||
@@ -189,8 +226,13 @@ export function useMotorUnderwriting(id) {
         hasPreviousInsurance: hasPrev,
         previous_insurance_no: record.previous_insurance_no || record.prev_policy_no || record.prev_policy_number || "",
         status: record.status || "Pending Underwriting",
-        coverage_type: covArray,
-        cert_type: record.cert_type || covArray[0] || "Comprehensive",
+        coverage_type: normalizedCov,
+        cert_type: normalizedCov,
+        ttgroup: normalizedCov,
+        motor_cer_type: normalizedCer,
+        cl_name: clientName,
+        clientcode: clientCode,
+        user_id: userId,
         motor_vehicle_usage_id: record.motor_vehicle_usage_id || record.vehicle_usage || "1",
         vehicle_usage: record.vehicle_usage || record.motor_vehicle_usage_id || "Private Use",
         cycloned: record.cycloned !== undefined && record.cycloned !== null ? !!record.cycloned : true,
@@ -228,14 +270,54 @@ export function useMotorUnderwriting(id) {
         tracking_device_discount: record.tracking_device_discount_rate || "10",
         vat_exemption_rate: record.vat_exemption_rate || "25",
       });
-      fetchTariffRates(setValue, getValues, 0);
-      setTimeout(() => calculateMotorPremium(setValue, getValues), 150);
+
+      if (!record.own_dp_basic && !record.act_liability) {
+        fetchTariffRates(setValue, getValues, 0);
+        setTimeout(() => calculateMotorPremium(setValue, getValues), 150);
+      }
     }
   }, [existingData, reset, setValue, getValues]);
 
   const onSubmit = async (data) => {
     setErrorMessage("");
     setSaveSuccess(false);
+
+    const status = data.status || "Pending Underwriting";
+    const billNoStr = String(data.bill_no || "").trim();
+    const { seq: motorSeq } = splitBillNo(billNoStr);
+    const hasValidBillNo = Boolean(billNoStr && !billNoStr.endsWith("/") && motorSeq && motorSeq.trim());
+
+    if (status === "Approved") {
+      // 1. Policy number is strictly required when approving
+      if (!hasValidBillNo) {
+        formMethods.setError("bill_no", {
+          type: "manual",
+          message: "Policy number is required to approve underwriting.",
+        });
+        setErrorMessage("Please enter a valid policy number before approving.");
+        return;
+      }
+
+      // 2. Documents must be approved when approving
+      const docsList = docsData?.data || docsData || existingData?.data?.documents || [];
+      if (Array.isArray(docsList) && docsList.length > 0) {
+        const unapproved = docsList.filter(
+          (d) => (d.status || "").toLowerCase() !== "approved"
+        );
+        if (unapproved.length > 0) {
+          setErrorMessage("All attached documents must be approved before approving this policy.");
+          setActiveTab("documents");
+          return;
+        }
+      }
+    } else {
+      // If status is Pending or Rejected, policy number is not required
+      formMethods.clearErrors("bill_no");
+      if (!hasValidBillNo) {
+        data.bill_no = null;
+      }
+    }
+
     try {
       console.log("Submitting motor underwriting admin form:", data);
       let resObj;
@@ -293,8 +375,21 @@ export function useMotorUnderwriting(id) {
         router.push("/underwriting/motor-vehicle");
       }, 1500);
     } catch (err) {
-      console.error(err);
-      setErrorMessage(err?.data?.message || err?.message || "Failed to save motor underwriting.");
+      console.error("Motor underwriting save error:", err);
+      const serverMsg = err?.data?.message || err?.message || (typeof err?.data === "string" ? err.data : "");
+      if (err?.data?.errors) {
+        Object.keys(err.data.errors).forEach((key) => {
+          formMethods.setError(key, {
+            type: "server",
+            message: Array.isArray(err.data.errors[key]) ? err.data.errors[key][0] : err.data.errors[key],
+          });
+        });
+        const firstErrorKey = Object.keys(err.data.errors)[0];
+        const firstErrorMsg = Array.isArray(err.data.errors[firstErrorKey]) ? err.data.errors[firstErrorKey][0] : err.data.errors[firstErrorKey];
+        setErrorMessage(serverMsg ? `${serverMsg}: ${firstErrorMsg}` : firstErrorMsg);
+      } else {
+        setErrorMessage(serverMsg || "Failed to save motor underwriting.");
+      }
     }
   };
 

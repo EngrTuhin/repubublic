@@ -25,6 +25,7 @@ export default function DocumentSection({
   const [rejectingDocId, setRejectingDocId] = useState(null);
   const [remarksInput, setRemarksInput] = useState("");
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [previewDocUrl, setPreviewDocUrl] = useState(null);
   const [previewDocTitle, setPreviewDocTitle] = useState("");
   const [uploadTitle, setUploadTitle] = useState("");
@@ -194,7 +195,9 @@ export default function DocumentSection({
                 {/* File Details */}
                 <div className="flex items-start gap-3.5">
                   <div className="p-3 bg-slate-100 text-slate-600 rounded-xl shrink-0 mt-0.5">
-                    {doc.file_type?.includes("image") ? (
+                    {doc.file_type?.includes("video") || doc.file_name?.match(/\.(mp4|mov|webm|ogg|m4v)$/i) ? (
+                      <LucideIcons.Video className="w-5 h-5 text-purple-600" />
+                    ) : doc.file_type?.includes("image") ? (
                       <LucideIcons.Image className="w-5 h-5 text-indigo-500" />
                     ) : doc.file_type?.includes("pdf") ? (
                       <LucideIcons.FileCode className="w-5 h-5 text-rose-500" />
@@ -250,6 +253,7 @@ export default function DocumentSection({
                   <button
                     type="button"
                     onClick={() => {
+                      setPreviewDoc(doc);
                       setPreviewDocUrl(doc.file_url);
                       setPreviewDocTitle(doc.title || doc.file_name);
                     }}
@@ -260,13 +264,14 @@ export default function DocumentSection({
                   </button>
 
                   <a
-                    href={doc.file_url}
+                    href={`${doc.file_url}${doc.file_url.includes("?") ? "&" : "?"}download=1`}
+                    download={doc.file_name || "download"}
                     target="_blank"
                     rel="noreferrer"
                     className="p-2 text-slate-600 hover:text-blue-600 bg-white hover:bg-blue-50 border border-slate-200 rounded-xl transition-all cursor-pointer"
-                    title="Open in new tab"
+                    title="Download file"
                   >
-                    <LucideIcons.ExternalLink className="w-4 h-4" />
+                    <LucideIcons.Download className="w-4 h-4" />
                   </a>
 
                   {/* Approve Button */}
@@ -330,7 +335,10 @@ export default function DocumentSection({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setPreviewDocUrl(null)}
+                  onClick={() => {
+                    setPreviewDoc(null);
+                    setPreviewDocUrl(null);
+                  }}
                   className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-500 rounded-xl transition-all"
                 >
                   <LucideIcons.X className="w-5 h-5" />
@@ -338,16 +346,55 @@ export default function DocumentSection({
               </div>
 
               <div className="flex-1 overflow-auto flex items-center justify-center min-h-[50vh] bg-slate-50 rounded-2xl p-2 border border-slate-200">
-                {previewDocUrl.endsWith(".pdf") ? (
-                  <iframe src={previewDocUrl} className="w-full h-[65vh] rounded-xl" />
-                ) : (
-                  <img src={previewDocUrl} alt={previewDocTitle} className="max-h-[65vh] max-w-full object-contain rounded-xl" />
-                )}
+                {(() => {
+                  const isVideo =
+                    previewDoc?.file_type?.toLowerCase().includes("video") ||
+                    previewDoc?.file_name?.match(/\.(mp4|mov|webm|ogg|m4v|fmp4)$/i) ||
+                    previewDocUrl?.match(/\.(mp4|mov|webm|ogg|m4v|fmp4)(\?.*)?$/i);
+                  const isPdf =
+                    previewDoc?.file_type?.toLowerCase().includes("pdf") ||
+                    previewDoc?.file_name?.match(/\.pdf$/i) ||
+                    previewDocUrl?.endsWith(".pdf") ||
+                    previewDocUrl?.includes(".pdf?");
+
+                  if (isVideo) {
+                    return (
+                      <div className="w-full flex items-center justify-center bg-slate-950 rounded-xl p-1 overflow-hidden">
+                        <video
+                          key={previewDocUrl}
+                          poster={previewDoc?.thumbnail_url || undefined}
+                          controls
+                          autoPlay
+                          muted
+                          playsInline
+                          preload="auto"
+                          className="max-h-[65vh] max-w-full rounded-xl shadow-lg"
+                        >
+                          <source src={previewDocUrl} type="video/mp4" />
+                          <source src={previewDocUrl} type="video/webm" />
+                          <source src={previewDocUrl} type="video/quicktime" />
+                          Your browser does not support HTML5 video preview.
+                        </video>
+                      </div>
+                    );
+                  }
+                  if (isPdf) {
+                    return <iframe src={previewDocUrl} className="w-full h-[65vh] rounded-xl" />;
+                  }
+                  return (
+                    <img
+                      src={previewDocUrl}
+                      alt={previewDocTitle}
+                      className="max-h-[65vh] max-w-full object-contain rounded-xl"
+                    />
+                  );
+                })()}
               </div>
 
               <div className="flex justify-end pt-2">
                 <a
-                  href={previewDocUrl}
+                  href={`${previewDocUrl}${previewDocUrl.includes("?") ? "&" : "?"}download=1`}
+                  download={previewDoc?.file_name || "download"}
                   target="_blank"
                   rel="noreferrer"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-sm"

@@ -5,10 +5,7 @@ import { getSession, signOut } from "next-auth/react";
  */
 
 const getBaseUrl = () => {
-  return (
-    process.env.NEXT_PUBLIC_LARAVEL_API_URL ||
-    "http://127.0.0.1:8000/api"
-  );
+  return process.env.NEXT_PUBLIC_LARAVEL_API_URL || "http://127.0.0.1:8000/api";
 };
 
 /**
@@ -53,23 +50,35 @@ export async function apiFetch(endpoint, options = {}) {
     config.body = JSON.stringify(config.body);
   }
 
-  const res = await fetch(url, config);
+  let res = await fetch(url, config);
 
   if (
     res.status === 401 &&
     typeof window !== "undefined" &&
-    window.location.pathname !== "/" &&
-    window.location.pathname !== "/login" &&
-    !endpoint.includes("/login")
+    !endpoint.includes("/login") &&
+    !endpoint.includes("/refresh-token")
   ) {
-    signOut({ callbackUrl: "/" });
+    const freshSession = await getSession();
+    if (freshSession?.accessToken && !freshSession?.error) {
+      config.headers["Authorization"] = `Bearer ${freshSession.accessToken}`;
+      res = await fetch(url, config);
+    }
+
+    if (
+      res.status === 401 &&
+      window.location.pathname !== "/" &&
+      window.location.pathname !== "/login"
+    ) {
+      signOut({ callbackUrl: "/" });
+    }
   }
 
   return res;
 }
 
 export const apiClient = {
-  get: (endpoint, options = {}) => apiFetch(endpoint, { ...options, method: "GET" }),
+  get: (endpoint, options = {}) =>
+    apiFetch(endpoint, { ...options, method: "GET" }),
   post: (endpoint, body, options = {}) =>
     apiFetch(endpoint, { ...options, method: "POST", body }),
   put: (endpoint, body, options = {}) =>

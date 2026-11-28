@@ -89,7 +89,7 @@ export default function FormModal({
         </div>
 
         {/* Scrollable Form Body using common FormField component */}
-        <form onSubmit={onSubmit} className="flex flex-col flex-1 overflow-hidden">
+        <form onSubmit={onSubmit} noValidate className="flex flex-col flex-1 overflow-hidden">
           <div className="p-5 space-y-4 overflow-y-auto flex-1">
             <div className="grid grid-cols-12 gap-3.5">
               {formFieldsConfig.map((field) => (

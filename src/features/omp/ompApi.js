@@ -32,6 +32,10 @@ export const ompApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/v1/omps/${id}`, method: "DELETE" }),
       invalidatesTags: [{ type: "OmpUnderwriting", id: "LIST" }],
     }),
+    createOmpInsurance: builder.mutation({
+      query: (data) => ({ url: "/v1/omps", method: "POST", body: data }),
+      invalidatesTags: [{ type: "OmpUnderwriting", id: "LIST" }],
+    }),
     updateOmpInsurance: builder.mutation({
       query: ({ id, data }) => ({ url: `/v1/omps/${id}`, method: "PUT", body: data }),
       invalidatesTags: (result, error, { id }) => [
@@ -48,6 +52,7 @@ export const {
   useGetOmpCountryOptionsQuery,
   useGetOmpInsurancesQuery,
   useGetOmpInsuranceQuery,
+  useCreateOmpInsuranceMutation,
   useDeleteOmpInsuranceMutation,
   useUpdateOmpInsuranceMutation,
 } = ompApi;

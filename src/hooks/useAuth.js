@@ -8,14 +8,17 @@ export function useAuth() {
   const isLoading = status === "loading";
   const role = user?.role || null;
   const accessToken = session?.accessToken || null;
+  const refreshToken = session?.refreshToken || null;
 
   return {
     session,
     user,
     role,
     accessToken,
+    refreshToken,
     isAuthenticated,
     isLoading,
     isAdmin: role === "admin",
+    error: session?.error || null,
   };
 }

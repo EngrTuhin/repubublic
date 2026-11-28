@@ -1,19 +1,21 @@
 import React from "react";
 import TableActions from "@/components/ui/TableActions";
 import { Edit2, Trash2 } from "lucide-react";
+import { formatAmount } from "@/lib/utils";
 
 const formatTwoDigits = (val: any) => {
   if (val === null || val === undefined || val === "") return "—";
   const num = Number(val);
-  return isNaN(num) ? String(val) : num.toFixed(2);
+  return isNaN(num) ? String(val) : formatAmount(num);
 };
 
 export const tableConfig = {
   title: "Motor Tariffs Setup",
-  description: "Configure Motor Insurance premiums, rates, act liabilities, and personnel coverages.",
+  description:
+    "Configure Motor Insurance premiums, rates, act liabilities, and personnel coverages.",
   searchPlaceholder: "Search tariffs by name, group, type...",
   addButtonLabel: "Add Tariff",
-  addButtonVisibility: false,
+  addButtonVisibility: true,
   searchVisibility: true,
 
   emptyMessage: "No matching Motor Tariffs found in database.",
@@ -87,7 +89,9 @@ export const tableConfig = {
       header: "OD Basic",
       render: (row: any) => (
         <span className="font-mono text-xs font-bold text-emerald-700">
-          {row.own_dp_basic != null ? `৳${Number(row.own_dp_basic).toLocaleString()}` : "—"}
+          {row.own_dp_basic != null
+            ? `৳${formatAmount(row.own_dp_basic)}`
+            : "—"}
         </span>
       ),
     },
@@ -105,7 +109,9 @@ export const tableConfig = {
       header: "Act Liab",
       render: (row: any) => (
         <span className="font-mono text-xs font-bold text-purple-700">
-          {row.act_liability != null ? `৳${Number(row.act_liability).toLocaleString()}` : "—"}
+          {row.act_liability != null
+            ? `৳${formatAmount(row.act_liability)}`
+            : "—"}
         </span>
       ),
     },
@@ -137,17 +143,22 @@ export const tableConfig = {
       ),
     },
     {
-      key: "fire_theft_rate",
-      header: "Fire / Theft",
-      render: (row: any) => {
-        const fire = row.fire_rate != null ? `${row.fire_rate}%` : "—";
-        const theft = row.theft_rate != null ? `${row.theft_rate}%` : "—";
-        return (
-          <span className="font-mono text-xs font-semibold text-rose-700">
-            {fire} / {theft}
-          </span>
-        );
-      },
+      key: "conductor_rate",
+      header: "Conductor",
+      render: (row: any) => (
+        <span className="font-mono text-xs font-semibold text-slate-700">
+          {row.conductor_rate != null ? `৳${row.conductor_rate}` : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "supervisor_rate",
+      header: "Supervisor",
+      render: (row: any) => (
+        <span className="font-mono text-xs font-semibold text-slate-700">
+          {row.supervisor_rate != null ? `৳${row.supervisor_rate}` : "—"}
+        </span>
+      ),
     },
     {
       key: "actions",
@@ -160,12 +171,14 @@ export const tableConfig = {
             {
               key: "edit",
               icon: Edit2,
-              onClick: (r: any, h: any) => h?.openEditModal && h.openEditModal(r),
+              onClick: (r: any, h: any) =>
+                h?.openEditModal && h.openEditModal(r),
             },
             {
               key: "delete",
               icon: Trash2,
-              onClick: (r: any, h: any) => h?.handleDelete && h.handleDelete(r.id),
+              onClick: (r: any, h: any) =>
+                h?.handleDelete && h.handleDelete(r.id),
             },
           ]}
         />

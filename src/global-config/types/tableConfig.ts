@@ -19,6 +19,8 @@ export interface ActionConfig<T = any> {
   onSubmit?: string | ((row: T, helpers?: any) => void);
   className?: string;
   show?: (row: T) => boolean;
+  permission?: string;
+  [key: string]: any;
 }
 
 export interface TableColumn<T = any> {
@@ -26,15 +28,17 @@ export interface TableColumn<T = any> {
   header: string;
   className?: string;
   actions?: ActionConfig<T>[];
-  render?: (row: T, helpers?: RenderHelpers) => React.ReactNode;
+  render?: (row: T, helpers?: RenderHelpers, index?: number) => React.ReactNode;
 }
 
 export interface TableConfig {
   title: string;
   description: string;
   searchPlaceholder: string;
-  addButtonLabel: string;
+  addButtonLabel?: string | null;
   emptyMessage: string;
+  feature?: string;
+  createPermission?: string;
   responseKey?: string;
   modalWidth?: string;
   modalClassName?: string;
@@ -44,4 +48,5 @@ export interface TableConfig {
   addButtonVisibility?: boolean | ((ctx?: any) => boolean);
   searchVisibility?: boolean | ((ctx?: any) => boolean);
   columns: TableColumn[];
+  [key: string]: any;
 }

@@ -23,6 +23,13 @@ export const tableConfig = {
   title: "Claims Settlement Desk",
   description: "Review, inspect, update status, approve/reject documents, and manage insurance claims.",
   searchPlaceholder: "Search claim no, insured name, policy no, mobile...",
+  addButtonLabel: "New Claim",
+  addButtonVisibility: true,
+  onClick: () => {
+    if (typeof window !== "undefined") {
+      window.location.href = "/claims/new";
+    }
+  },
   columns: [
     { key: "claim_no", header: "Claim No", label: "Claim No" },
     { key: "insured_name", header: "Insured Name", label: "Insured Name" },

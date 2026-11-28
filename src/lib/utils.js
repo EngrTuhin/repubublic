@@ -3,12 +3,27 @@ export function cn(...classes) {
   return classes.filter(Boolean).join(" ");
 }
 
+/**
+ * Format number in South Asian / Bangladeshi format (e.g. 1,00,000.00)
+ */
+export function formatAmount(amount, decimals = 2) {
+  if (amount === null || amount === undefined || isNaN(Number(amount))) {
+    return "0.00";
+  }
+  return Number(amount).toLocaleString("en-IN", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+/**
+ * Format currency with BDT prefix in Bangladeshi format (e.g. BDT 1,00,000.00)
+ */
 export function formatCurrency(amount, currency = "BDT") {
-  return new Intl.NumberFormat("en-BD", {
-    style: "currency",
-    currency: currency,
-    minimumFractionDigits: 2,
-  }).format(amount);
+  if (amount === null || amount === undefined || isNaN(Number(amount))) {
+    return `${currency} 0.00`;
+  }
+  return `${currency} ${formatAmount(amount, 2)}`;
 }
 
 export function formatDate(dateString) {

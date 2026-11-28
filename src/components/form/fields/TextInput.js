@@ -10,7 +10,7 @@ const TextInput = forwardRef(
       error,
       className,
       inputClassName,
-      align = type === "number" ? "right" : "left",
+      align = "left",
       placeholder,
       required = false,
       ...props

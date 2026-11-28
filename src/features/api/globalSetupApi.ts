@@ -6,6 +6,57 @@ const formatUrl = (endpoint: string, id?: string | number) => {
   return id !== undefined && id !== null ? `${cleanEndpoint}/${id}` : cleanEndpoint;
 };
 
+const resolveEndpointTags = (endpoint: string, id?: string | number) => {
+  const clean = endpoint.toLowerCase();
+  const tags: any[] = [
+    { type: "GlobalSetup" as const, id: `${endpoint}_LIST` },
+    { type: "GlobalSetup" as const, id: "LIST" },
+    "GlobalSetup" as const,
+  ];
+  if (id !== undefined && id !== null) {
+    tags.push({ type: "GlobalSetup" as const, id: `${endpoint}_${id}` });
+  }
+
+  if (clean.includes("motor")) {
+    tags.push({ type: "MotorUnderwriting" as const, id: "LIST" }, "MotorUnderwriting" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "MotorUnderwriting" as const, id });
+    }
+  }
+  if (clean.includes("omp")) {
+    tags.push({ type: "OmpUnderwriting" as const, id: "LIST" }, "OmpUnderwriting" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "OmpUnderwriting" as const, id });
+    }
+  }
+  if (clean.includes("pa")) {
+    tags.push({ type: "PaUnderwriting" as const, id: "LIST" }, "PaUnderwriting" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "PaUnderwriting" as const, id });
+    }
+  }
+  if (clean.includes("user")) {
+    tags.push({ type: "Users" as const, id: "LIST" }, "Users" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "Users" as const, id });
+    }
+  }
+  if (clean.includes("department")) {
+    tags.push({ type: "Departments" as const, id: "LIST" }, "Departments" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "Departments" as const, id });
+    }
+  }
+  if (clean.includes("designation")) {
+    tags.push({ type: "Designations" as const, id: "LIST" }, "Designations" as const);
+    if (id !== undefined && id !== null) {
+      tags.push({ type: "Designations" as const, id });
+    }
+  }
+
+  return tags;
+};
+
 export const globalSetupApi = baseApi.injectEndpoints({
   overrideExisting: true,
   endpoints: (builder) => ({
@@ -19,10 +70,7 @@ export const globalSetupApi = baseApi.injectEndpoints({
           params: { ...baseParams, ...params },
         };
       },
-      providesTags: (result, error, { endpoint }) => [
-        { type: "OmpUnderwriting", id: `${endpoint}_LIST` },
-        "OmpUnderwriting",
-      ],
+      providesTags: (result, error, { endpoint }) => resolveEndpointTags(endpoint),
     }),
     createGlobalItem: builder.mutation<any, { endpoint: string; data: any }>({
       query: ({ endpoint, data }) => ({
@@ -30,10 +78,7 @@ export const globalSetupApi = baseApi.injectEndpoints({
         method: "POST",
         body: data,
       }),
-      invalidatesTags: (result, error, { endpoint }) => [
-        { type: "OmpUnderwriting", id: `${endpoint}_LIST` },
-        "OmpUnderwriting",
-      ],
+      invalidatesTags: (result, error, { endpoint }) => resolveEndpointTags(endpoint),
     }),
     updateGlobalItem: builder.mutation<any, { endpoint: string; id: string | number; data: any }>({
       query: ({ endpoint, id, data }) => ({
@@ -41,21 +86,31 @@ export const globalSetupApi = baseApi.injectEndpoints({
         method: "PUT",
         body: data,
       }),
-      invalidatesTags: (result, error, { endpoint, id }) => [
-        { type: "OmpUnderwriting", id: `${endpoint}_LIST` },
-        { type: "OmpUnderwriting", id: `${endpoint}_${id}` },
-        "OmpUnderwriting",
-      ],
+      invalidatesTags: (result, error, { endpoint, id }) => resolveEndpointTags(endpoint, id),
     }),
     deleteGlobalItem: builder.mutation<any, { endpoint: string; id: string | number }>({
       query: ({ endpoint, id }) => ({
         url: formatUrl(endpoint, id),
         method: "DELETE",
       }),
-      invalidatesTags: (result, error, { endpoint }) => [
-        { type: "OmpUnderwriting", id: `${endpoint}_LIST` },
+      invalidatesTags: (result, error, { endpoint, id }) => resolveEndpointTags(endpoint, id),
+    }),
+    pushGlobalNotification: builder.mutation<any, { id: number | string }>({
+      query: ({ id }) => ({
+        url: `/v1/global-notifications/${id}/push`,
+        method: "POST",
+      }),
+      invalidatesTags: () => [
+        { type: "OmpUnderwriting", id: "v1/global-notifications_LIST" },
         "OmpUnderwriting",
       ],
+    }),
+    getGlobalNotificationStats: builder.query<any, void>({
+      query: () => ({
+        url: "/v1/global-notifications/stats",
+        method: "GET",
+      }),
+      providesTags: ["OmpUnderwriting"],
     }),
   }),
 });
@@ -65,4 +120,6 @@ export const {
   useCreateGlobalItemMutation,
   useUpdateGlobalItemMutation,
   useDeleteGlobalItemMutation,
+  usePushGlobalNotificationMutation,
+  useGetGlobalNotificationStatsQuery,
 } = globalSetupApi;

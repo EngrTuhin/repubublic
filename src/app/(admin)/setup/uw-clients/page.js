@@ -1,7 +1,16 @@
 "use client";
 
-import TablePage from "@/components/setup/TablePage";
+import PageBuilder from "@/components/setup/PageBuilder";
+import { useGlobal } from "@/hooks/useGlobal";
+import { tableConfig } from "@/features/uw-clients/config";
 
 export default function UwClientsSetupPage() {
-  return <TablePage tab="uw-clients" />;
+  const state = useGlobal("v1/uw-clients");
+
+  return (
+    <PageBuilder
+      tableConfig={tableConfig}
+      state={state}
+    />
+  );
 }

@@ -18,7 +18,7 @@ export interface FormFieldConfig {
   type?: "text" | "number" | "float" | "decimal" | "integer" | "select" | "textarea" | "texteditor" | "richtext" | "wysiwyg" | "group" | string;
   title?: string;
   children?: FormFieldConfig[];
-  required?: boolean;
+  required?: boolean | string | ((data: any) => boolean);
   colSpan?: string;
   placeholder?: string;
   min?: number;
@@ -34,9 +34,10 @@ export interface FormFieldConfig {
   isMultiple?: boolean;
   optionLabel?: string;
   optionValue?: string;
-  placeholderOption?: string;
+  defaultValue?: any;
   disabled?: boolean;
   readOnly?: boolean;
+  [key: string]: any;
 }
 
 export interface FormFieldProps {
@@ -221,7 +222,25 @@ export default function FormField({
 }: FormFieldProps) {
   const colSpan = field.colSpan || "col-span-12";
   const fieldName = field.name || "";
-  const fieldError = fieldName ? errors[fieldName]?.message : undefined;
+
+  const isRequired =
+    typeof field.required === "function"
+      ? (field.required as (data: any) => boolean)(formData)
+      : Boolean(field.required);
+
+  const requiredMessage =
+    typeof field.required === "string"
+      ? field.required
+      : `${field.label || fieldName} is required.`;
+
+  const requiredRule = isRequired ? requiredMessage : false;
+
+  const rawError = fieldName ? errors[fieldName] : undefined;
+  const fieldError = rawError
+    ? typeof rawError === "string"
+      ? rawError
+      : rawError.message || requiredMessage
+    : undefined;
 
   const isNumberType =
     field.type === "number" ||
@@ -252,7 +271,7 @@ export default function FormField({
 
   const regProps = register && fieldName
     ? register(fieldName, {
-        required: field.required,
+        required: requiredRule,
         setValueAs: (v: any) => {
           if (v === "true") return true;
           if (v === "false") return false;
@@ -272,18 +291,34 @@ export default function FormField({
     if (form?.setValue && fieldName) {
       form.setValue(fieldName, rawVal, { shouldValidate: true, shouldDirty: true });
     }
+    if (rawVal !== "" && rawVal !== undefined && rawVal !== null && form?.clearErrors && fieldName) {
+      form.clearErrors(fieldName);
+    }
   };
 
-  const fieldValue = fieldName && formData[fieldName] !== undefined && formData[fieldName] !== null
-    ? formData[fieldName]
-    : undefined;
+  // Auto-initialize defaultValue in react-hook-form if not already set
+  useEffect(() => {
+    if (field.defaultValue !== undefined && fieldName && form?.getValues) {
+      const current = form.getValues(fieldName);
+      if (current === undefined || current === null || current === "") {
+        form.setValue(fieldName, field.defaultValue, { shouldValidate: false });
+      }
+    }
+  }, [fieldName, field.defaultValue, form]);
+
+  const fieldValue =
+    fieldName && formData[fieldName] !== undefined && formData[fieldName] !== null
+      ? formData[fieldName]
+      : field.defaultValue !== undefined
+      ? field.defaultValue
+      : undefined;
 
   return (
     <div className={colSpan}>
       {field.label && (
         <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">
           <span>{field.label}</span>
-          {field.required && (
+          {isRequired && (
             <span className="text-rose-500 font-extrabold ml-1">*</span>
           )}
         </label>
@@ -295,7 +330,7 @@ export default function FormField({
           name={fieldName}
           placeholder={field.placeholder}
           disabled={field.disabled || field.readOnly}
-          required={field.required}
+          required={isRequired}
           value={
             fieldName && formData[fieldName] !== undefined && formData[fieldName] !== null
               ? formData[fieldName]
@@ -309,6 +344,9 @@ export default function FormField({
             }
             if (form?.setValue && fieldName) {
               form.setValue(fieldName, val, { shouldValidate: true, shouldDirty: true });
+            }
+            if (val && form?.clearErrors && fieldName) {
+              form.clearErrors(fieldName);
             }
           }}
           error={fieldError}
@@ -344,11 +382,11 @@ export default function FormField({
           placeholder={field.placeholder}
           readOnly={field.readOnly || field.disabled}
           disabled={field.disabled || field.readOnly}
-          required={field.required}
+          required={isRequired}
           rows={3}
           {...(register && fieldName
             ? register(fieldName, {
-                required: field.required,
+                required: requiredRule,
               })
             : {})}
           value={
@@ -365,6 +403,9 @@ export default function FormField({
             }
             if (form?.setValue && fieldName) {
               form.setValue(fieldName, val, { shouldValidate: true, shouldDirty: true });
+            }
+            if (val && form?.clearErrors && fieldName) {
+              form.clearErrors(fieldName);
             }
           }}
           error={fieldError}
@@ -395,11 +436,11 @@ export default function FormField({
           type={isNumberType ? "number" : field.type || "text"}
           min={field.min}
           max={field.max}
+          disabled={field.disabled || field.readOnly}
           step={field.step || (isFloatType ? "any" : field.type === "integer" ? "1" : undefined)}
-          required={field.required}
           {...(register && fieldName
             ? register(fieldName, {
-                required: field.required,
+                required: requiredRule,
                 valueAsNumber: isNumberType,
               })
             : {})}
@@ -438,7 +479,7 @@ export default function FormField({
         />
       )}
 
-      {fieldError && (
+      {fieldError && !["file", "image", "select", "textarea"].includes(field.type || "text") && (
         <p className="text-[10px] font-extrabold text-rose-600 mt-1 flex items-center gap-1">
           <span>•</span>
           <span>{String(fieldError)}</span>

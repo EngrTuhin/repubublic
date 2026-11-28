@@ -8,8 +8,10 @@ import {
   useGetOmpPlanOptionsQuery,
   useGetOmpCountryOptionsQuery,
   useGetOmpInsuranceQuery,
+  useCreateOmpInsuranceMutation,
   useUpdateOmpInsuranceMutation,
 } from "./ompApi";
+import { splitBillNo } from "@/components/form/fields/BillNoInput";
 
 const OMP_DEFAULTS = {
   bill_no: "",
@@ -52,6 +54,7 @@ export function useOmpUnderwriting(id) {
   const { data: planOptionsRes } = useGetOmpPlanOptionsQuery();
   const { data: countryOptionsRes } = useGetOmpCountryOptionsQuery();
 
+  const [createOmpInsurance, { isLoading: isCreating }] = useCreateOmpInsuranceMutation();
   const [updateOmpInsurance, { isLoading: isUpdating }] = useUpdateOmpInsuranceMutation();
 
   const policyTypes = policyTypesRes?.data?.data ?? policyTypesRes?.data ?? [];
@@ -69,14 +72,42 @@ export function useOmpUnderwriting(id) {
   const onSubmit = async (data) => {
     setErrorMessage("");
     setSaveSuccess(false);
+
+    const billNoStr = String(data.bill_no || "").trim();
+    const { seq: ompSeq } = splitBillNo(billNoStr);
+    if (!billNoStr || billNoStr.endsWith("/") || !ompSeq || !ompSeq.trim()) {
+      formMethods.setError("bill_no", {
+        type: "manual",
+        message: "Bill number is required to update underwriting.",
+      });
+      setErrorMessage("Please enter a valid bill number before updating.");
+      return;
+    }
+
+    const sanitizedData = {
+      ...data,
+      include_dental: data.include_dental ? 1 : 0,
+    };
     try {
-      await updateOmpInsurance({ id, data }).unwrap();
+      if (isEditMode) {
+        await updateOmpInsurance({ id, data: sanitizedData }).unwrap();
+      } else {
+        await createOmpInsurance(sanitizedData).unwrap();
+      }
       setSaveSuccess(true);
       setTimeout(() => {
         setSaveSuccess(false);
         router.push("/underwriting/omp");
       }, 1500);
     } catch (err) {
+      if (err?.data?.errors) {
+        Object.keys(err.data.errors).forEach((key) => {
+          formMethods.setError(key, {
+            type: "server",
+            message: Array.isArray(err.data.errors[key]) ? err.data.errors[key][0] : err.data.errors[key],
+          });
+        });
+      }
       setErrorMessage(err?.data?.message || err?.message || "Failed to save OMP proposal.");
     }
   };
@@ -87,11 +118,11 @@ export function useOmpUnderwriting(id) {
     errorMessage,
     activeTab,
     setActiveTab,
-    isLoading: isLoadingData || isUpdating,
+    isLoading: isLoadingData || isUpdating || isCreating,
     isLoadingData,
     loadError,
     underwritingData: existingData?.data || existingData,
-    isSaving: isUpdating,
+    isSaving: isUpdating || isCreating,
     ...formMethods,
     errors,
     onSubmit,

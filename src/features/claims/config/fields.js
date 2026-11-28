@@ -27,7 +27,7 @@ export const fieldsConfig = {
             { name: "insured_name", label: "Insured Name", type: "text", required: true, colSpan: "col-span-12 md:col-span-6" },
             { name: "mobile", label: "Mobile Number", type: "text", required: true, colSpan: "col-span-12 md:col-span-6" },
             { name: "email", label: "Email Address", type: "text", colSpan: "col-span-12 md:col-span-6" },
-            { name: "incident_date", label: "Incident Date", type: "date", colSpan: "col-span-12 md:col-span-6" },
+            { name: "incident_date", label: "Incident Date", type: "date", required: true, colSpan: "col-span-12 md:col-span-6" },
             { name: "incident_location", label: "Incident Location", type: "text", colSpan: "col-span-12 md:col-span-6" },
             { name: "description", label: "Incident Description / Notes", type: "textarea", colSpan: "col-span-12" },
           ],

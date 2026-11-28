@@ -11,11 +11,14 @@ import {
   Building2,
   GitBranch,
   ShieldAlert,
+  Loader2,
   HelpCircle,
   FileText,
   UserCheck,
   Percent,
 } from "lucide-react";
+import { usePermission } from "@/hooks/usePermission";
+import { formatAmount } from "@/lib/utils";
 
 const tabConfig = {
   "uw-clients": {
@@ -23,6 +26,7 @@ const tabConfig = {
     description: "Manage client registration records and customer accounts.",
     endpoint: "/v1/uw-clients",
     icon: Users,
+    permission: "clients.view",
     columns: [
       { key: "idno", label: "Client ID", className: "font-mono font-bold text-slate-800 text-xs" },
       { key: "clname", label: "Full Name", className: "font-bold text-slate-900 text-xs" },
@@ -196,6 +200,35 @@ export default function TablePage({ tab }) {
     setPage(1);
   };
 
+  const { can, isSuperAdmin, isLoading: isAuthLoading } = usePermission();
+  const requiredPerm = config.permission || (currentTab === "uw-clients" ? "clients.view" : null);
+  const canView = isSuperAdmin || (requiredPerm ? can(requiredPerm) : true);
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <span className="text-sm text-slate-500 font-semibold">Loading...</span>
+      </div>
+    );
+  }
+
+  if (!canView) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-350">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-3 max-w-lg mx-auto mt-12 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 mx-auto flex items-center justify-center font-bold">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-slate-900">Access Restricted</h2>
+          <p className="text-xs text-slate-500 font-medium">
+            You do not have permission to view this section ({requiredPerm}). Please contact your administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-350">
       {/* Header section with Icon */}
@@ -305,7 +338,7 @@ export default function TablePage({ tab }) {
                       if (col.type === "currency") {
                         return (
                           <td key={col.key} className="px-6 py-4 font-mono text-xs text-slate-700">
-                            BDT {(parseFloat(val) || 0).toLocaleString()}
+                            BDT {formatAmount(val)}
                           </td>
                         );
                       }

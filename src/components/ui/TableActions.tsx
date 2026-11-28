@@ -2,6 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { usePermission, getFeatureFromPath } from "@/hooks/usePermission";
 import { ActionConfig } from "@/global-config/types/tableConfig";
 export type { ActionConfig };
 
@@ -16,11 +18,33 @@ export default function TableActions<T = any>({
   helpers,
   actions = [],
 }: TableActionsProps<T>) {
+  const pathname = usePathname();
+  const { can, isSuperAdmin } = usePermission();
+  const feature = getFeatureFromPath(pathname);
+
   if (!actions || actions.length === 0) return null;
 
   return (
     <div className="flex items-center justify-end gap-1">
       {actions.map((act, index) => {
+        // Permission check
+        if (!isSuperAdmin) {
+          if (act.permission && !can(act.permission)) return null;
+          if (!act.permission && feature && act.key) {
+            const standardAction =
+              act.key === "edit"
+                ? "edit"
+                : act.key === "delete"
+                  ? "delete"
+                  : act.key === "view" || act.key === "preview" || act.key === "certificate" || act.key === "show"
+                    ? "view"
+                    : null;
+            if (standardAction && !can(`${feature}.${standardAction}`)) {
+              return null;
+            }
+          }
+        }
+
         // Conditional visibility
         if (act.show && !act.show(row)) return null;
 

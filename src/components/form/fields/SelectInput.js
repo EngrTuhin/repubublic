@@ -43,6 +43,7 @@ const SelectInput = forwardRef(
     const [selectedValue, setSelectedValue] = useState("");
     const [selectedOptionObj, setSelectedOptionObj] = useState(null);
     const [mounted, setMounted] = useState(false);
+    const [hasFetched, setHasFetched] = useState(false);
 
     const containerRef = useRef(null);
     const panelRef = useRef(null);
@@ -54,8 +55,10 @@ const SelectInput = forwardRef(
       setMounted(true);
     }, []);
 
-    // Combine static and async options
-    const allOptions = endpoint ? asyncOptions : options;
+    // Combine static and async options (gracefully use initial static options while async is fetching)
+    const allOptions = endpoint
+      ? (hasFetched ? asyncOptions : (options && options.length > 0 ? options : asyncOptions))
+      : options;
 
     // Sync external value changes using react-hook-form useWatch hook for reliable subscription
     const watchedValue = useWatch({
@@ -77,26 +80,29 @@ const SelectInput = forwardRef(
     useEffect(() => {
       if (allOptions.length > 0 && selectedValue) {
         const matched = allOptions.find((opt) => {
+          if (opt.value === undefined || opt.value === null) return false;
           const valStr = String(opt.value).trim().toLowerCase();
           const selStr = String(selectedValue).trim().toLowerCase();
           if (valStr === selStr) return true;
 
+          if (valStr && selStr) {
+            if (selStr.includes("comprehensive") && valStr.includes("comprehensive")) return true;
+            if (selStr.includes("liability") && valStr.includes("liability")) return true;
+          }
+
+          if (opt.label && String(opt.label).trim().toLowerCase() === selStr) return true;
+
           if (opt.raw) {
-            const rawId =
-              opt.raw.id !== undefined
-                ? String(opt.raw.id).trim().toLowerCase()
-                : null;
-            const rawIdno =
-              opt.raw.idno !== undefined
-                ? String(opt.raw.idno).trim().toLowerCase()
-                : null;
-            const rawBrCode =
-              opt.raw.bank_br_code !== undefined
-                ? String(opt.raw.bank_br_code).trim().toLowerCase()
-                : null;
+            const rawId = opt.raw.id !== undefined ? String(opt.raw.id).trim().toLowerCase() : null;
+            const rawIdno = opt.raw.idno !== undefined ? String(opt.raw.idno).trim().toLowerCase() : null;
+            const rawClname = opt.raw.clname !== undefined ? String(opt.raw.clname).trim().toLowerCase() : null;
+            const rawName = opt.raw.name !== undefined ? String(opt.raw.name).trim().toLowerCase() : null;
+            const rawBrCode = opt.raw.bank_br_code !== undefined ? String(opt.raw.bank_br_code).trim().toLowerCase() : null;
 
             if (rawId && rawId === selStr) return true;
             if (rawIdno && rawIdno === selStr) return true;
+            if (rawClname && rawClname === selStr) return true;
+            if (rawName && rawName === selStr) return true;
             if (rawBrCode && rawBrCode === selStr) return true;
           }
           return false;
@@ -123,7 +129,8 @@ const SelectInput = forwardRef(
         const fetchOptions = async () => {
           try {
             const session = await getSession();
-            const baseUrl = process.env.NEXT_PUBLIC_LARAVEL_API_URL;
+            const baseUrl =
+              process.env.NEXT_PUBLIC_LARAVEL_API_URL || "http://127.0.0.1:8000/api";
             const headers = {
               Accept: "application/json",
             };
@@ -131,10 +138,13 @@ const SelectInput = forwardRef(
               headers["Authorization"] = `Bearer ${session.accessToken}`;
             }
 
+            const cleanBase = String(baseUrl).replace(/\/+$/, "");
+            const cleanPath = String(currentEndpoint).replace(/^\/+/, "");
+            const sep = cleanPath.includes("?") ? "&" : "?";
             const activeSearch = isSearchable && searchTerm ? searchTerm : "";
             const url = activeSearch
-              ? `${baseUrl}${currentEndpoint}${currentEndpoint.includes("?") ? "&" : "?"}search=${encodeURIComponent(activeSearch)}`
-              : `${baseUrl}${currentEndpoint}`;
+              ? `${cleanBase}/${cleanPath}${sep}search=${encodeURIComponent(activeSearch)}`
+              : `${cleanBase}/${cleanPath}`;
 
             const res = await fetch(url, { headers });
             if (res.ok) {
@@ -180,6 +190,7 @@ const SelectInput = forwardRef(
             );
           } finally {
             setIsLoading(false);
+            setHasFetched(true);
           }
         };
 
@@ -193,6 +204,7 @@ const SelectInput = forwardRef(
         return () => clearTimeout(delayDebounce);
       } else if (!currentEndpoint) {
         setAsyncOptions([]);
+        setHasFetched(false);
       }
     }, [
       endpoint,
@@ -276,35 +288,36 @@ const SelectInput = forwardRef(
       if (opt.value === undefined || opt.value === null) return false;
       const valStr = String(opt.value).trim().toLowerCase();
       const selStr = String(selectedValue).trim().toLowerCase();
+      if (!selStr) return false;
       if (valStr === selStr) return true;
+
+      // Substring/fuzzy matching for coverage types and vehicle certificate types
+      if (valStr && selStr) {
+        if (selStr.includes("comprehensive") && valStr.includes("comprehensive")) return true;
+        if (selStr.includes("liability") && valStr.includes("liability")) return true;
+        if (selStr.includes("private") && valStr.includes("private")) return true;
+        if (selStr.includes("commercial") && valStr.includes("commercial")) return true;
+      }
+
+      // Match by label
+      if (opt.label && String(opt.label).trim().toLowerCase() === selStr) return true;
 
       // Match by raw database fields for resilience when backend maps differently
       if (opt.raw) {
-        const rawId =
-          opt.raw.id !== undefined
-            ? String(opt.raw.id).trim().toLowerCase()
-            : null;
-        const rawValue =
-          opt.raw.value !== undefined
-            ? String(opt.raw.value).trim().toLowerCase()
-            : null;
-        const rawLabel =
-          opt.raw.label !== undefined
-            ? String(opt.raw.label).trim().toLowerCase()
-            : null;
-        const rawIdno =
-          opt.raw.idno !== undefined
-            ? String(opt.raw.idno).trim().toLowerCase()
-            : null;
-        const rawBrCode =
-          opt.raw.bank_br_code !== undefined
-            ? String(opt.raw.bank_br_code).trim().toLowerCase()
-            : null;
+        const rawId = opt.raw.id !== undefined ? String(opt.raw.id).trim().toLowerCase() : null;
+        const rawValue = opt.raw.value !== undefined ? String(opt.raw.value).trim().toLowerCase() : null;
+        const rawLabel = opt.raw.label !== undefined ? String(opt.raw.label).trim().toLowerCase() : null;
+        const rawIdno = opt.raw.idno !== undefined ? String(opt.raw.idno).trim().toLowerCase() : null;
+        const rawClname = opt.raw.clname !== undefined ? String(opt.raw.clname).trim().toLowerCase() : null;
+        const rawName = opt.raw.name !== undefined ? String(opt.raw.name).trim().toLowerCase() : null;
+        const rawBrCode = opt.raw.bank_br_code !== undefined ? String(opt.raw.bank_br_code).trim().toLowerCase() : null;
 
         if (rawId && rawId === selStr) return true;
         if (rawValue && rawValue === selStr) return true;
         if (rawLabel && rawLabel === selStr) return true;
         if (rawIdno && rawIdno === selStr) return true;
+        if (rawClname && rawClname === selStr) return true;
+        if (rawName && rawName === selStr) return true;
         if (rawBrCode && rawBrCode === selStr) return true;
       }
       return false;
@@ -397,12 +410,12 @@ const SelectInput = forwardRef(
               No matching options found
             </div>
           ) : (
-            filteredOptions.map((opt) => {
+            filteredOptions.map((opt, idx) => {
               const isSelected =
                 String(opt.value).trim() === String(selectedValue).trim();
               return (
                 <button
-                  key={opt.value}
+                  key={`select-${name}-btn-${opt.value ?? idx}-${idx}`}
                   type="button"
                   onClick={() => handleSelectOption(opt.value, opt)}
                   className={cn(
@@ -453,8 +466,8 @@ const SelectInput = forwardRef(
           {...props}
         >
           <option value="">{placeholder}</option>
-          {allOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+          {allOptions.map((opt, idx) => (
+            <option key={`select-${name}-opt-${opt.value ?? idx}-${idx}`} value={opt.value}>
               {opt.label}
             </option>
           ))}

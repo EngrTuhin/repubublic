@@ -17,6 +17,7 @@ import {
   HelpCircleIcon,
   SparklesIcon,
   MegaphoneIcon,
+  UsersIcon,
 } from 'lucide-react';
 
 const iconRegistry = {
@@ -32,6 +33,7 @@ const iconRegistry = {
   audit: ScrollTextIcon,
   settings: SettingsIcon,
   userCheck: UserCheckIcon,
+  users: UsersIcon,
   trending: TrendingUpIcon,
   history: HistoryIcon,
   mail: MailIcon,

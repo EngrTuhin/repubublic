@@ -33,6 +33,7 @@ export default function LoginPage() {
         password: data.password,
         redirect: false,
       });
+      console.log("SignIn Result:", result);
 
       if (result?.error) {
         if (result.error === "CredentialsSignin") {

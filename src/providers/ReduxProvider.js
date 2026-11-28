@@ -7,7 +7,7 @@ import { AdminProvider } from "@/store/AdminContext";
 
 export default function ReduxProvider({ children }) {
   return (
-    <SessionProvider>
+    <SessionProvider refetchOnWindowFocus={false} refetchInterval={0}>
       <Provider store={store}>
         <AdminProvider>
           {children}

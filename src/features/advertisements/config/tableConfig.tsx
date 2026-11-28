@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import TableActions from "@/components/ui/TableActions";
-import { Edit2, Trash2, CheckCircle2, XCircle, ExternalLink, Image as ImageIcon } from "lucide-react";
+import { Edit2, Trash2, CheckCircle2, XCircle, Image as ImageIcon } from "lucide-react";
 
 function AdImageCell({ src, title }: { src?: string; title?: string }) {
   const [imgError, setImgError] = useState(false);
@@ -11,28 +11,34 @@ function AdImageCell({ src, title }: { src?: string; title?: string }) {
 
   if (!src || imgError) {
     return (
-      <div className="w-16 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 shrink-0 shadow-2xs">
+      <div className="w-14 h-9 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 shrink-0 shadow-2xs">
         <ImageIcon className="w-4 h-4 text-slate-400" />
       </div>
     );
   }
 
   return (
-    <div className="w-16 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 relative shrink-0 shadow-2xs group">
+    <a
+      href={src}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Click to view image"
+      className="block w-14 h-9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 relative shrink-0 shadow-2xs group"
+    >
       <img
         src={src}
-        alt={title || "Ad Picture"}
+        alt={title || "Image"}
         className="w-full h-full object-cover transition-transform group-hover:scale-110"
         onError={() => setImgError(true)}
       />
-    </div>
+    </a>
   );
 }
 
 export const tableConfig = {
   title: "Advertisement Banners Setup",
-  description: "Manage promotional banner pictures, campaign text descriptions, and target redirect links across product lines.",
-  searchPlaceholder: "Search advertisements by title, link, placement...",
+  description: "Manage promotional banner pictures, thumbnail images, advertisement creatives, and placements across product lines.",
+  searchPlaceholder: "Search advertisements by title, placement...",
   addButtonLabel: "Add Advertisement",
   addButtonVisibility: true,
   searchVisibility: true,
@@ -50,31 +56,31 @@ export const tableConfig = {
     },
     {
       key: "image_url",
-      header: "Picture Preview",
-      render: (row: any) => <AdImageCell src={row.image_url} title={row.title} />,
+      header: "Thumbnail",
+      render: (row: any) => (
+        <AdImageCell
+          src={row.image_url || row.thumbnail_url}
+          title={row.title}
+        />
+      ),
+    },
+    {
+      key: "advertisement_url",
+      header: "Advertisement Image",
+      render: (row: any) => (
+        <AdImageCell
+          src={row.advertisement_url || row.advertisement_image}
+          title={row.title}
+        />
+      ),
     },
     {
       key: "title",
-      header: "Ad Title / Text",
+      header: "Ad Title / Campaign",
       render: (row: any) => (
         <div className="font-bold text-xs text-slate-900 max-w-xs line-clamp-2">
           {row.title}
         </div>
-      ),
-    },
-    {
-      key: "link_url",
-      header: "Target Link",
-      render: (row: any) => (
-        <a
-          href={row.link_url || "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-mono text-[11px] text-blue-600 hover:text-blue-800 hover:underline max-w-xs truncate font-medium"
-        >
-          <span>{row.link_url || "—"}</span>
-          {row.link_url && <ExternalLink className="w-3 h-3 shrink-0" />}
-        </a>
       ),
     },
     {

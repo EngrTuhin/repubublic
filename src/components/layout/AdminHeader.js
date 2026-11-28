@@ -14,7 +14,7 @@ export default function AdminHeader() {
   const { data: settingsResponse } = useGetSystemSettingsQuery();
   const settings = settingsResponse?.data || {};
 
-  const companyName = settings.company_name || "Republic Insurance Limited";
+  const companyName = settings.company_name || "Republic Insurance PLC";
   const companyLogo = settings.logo;
 
   // Helper to map route pathnames to descriptive titles and subtitles

@@ -10,6 +10,7 @@ import {
   useGetPaInsuranceQuery,
   useUpdatePaInsuranceMutation,
 } from "./paApi";
+import { splitBillNo } from "@/components/form/fields/BillNoInput";
 
 const PA_DEFAULTS = {
   bill_no: "",
@@ -119,6 +120,18 @@ export function usePaUnderwriting(id) {
   const onSubmit = async (data) => {
     setErrorMessage("");
     setSaveSuccess(false);
+
+    const billNoStr = String(data.bill_no || "").trim();
+    const { seq: paSeq } = splitBillNo(billNoStr);
+    if (!billNoStr || billNoStr.endsWith("/") || !paSeq || !paSeq.trim()) {
+      formMethods.setError("bill_no", {
+        type: "manual",
+        message: "Bill number is required to update underwriting.",
+      });
+      setErrorMessage("Please enter a valid bill number before updating.");
+      return;
+    }
+
     try {
       await updatePaInsurance({ id, data }).unwrap();
       setSaveSuccess(true);
@@ -127,6 +140,14 @@ export function usePaUnderwriting(id) {
         router.push("/underwriting/personal-accident");
       }, 1500);
     } catch (err) {
+      if (err?.data?.errors) {
+        Object.keys(err.data.errors).forEach((key) => {
+          formMethods.setError(key, {
+            type: "server",
+            message: Array.isArray(err.data.errors[key]) ? err.data.errors[key][0] : err.data.errors[key],
+          });
+        });
+      }
       setErrorMessage(err?.data?.message || err?.message || "Failed to save PA proposal.");
     }
   };

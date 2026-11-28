@@ -1,15 +1,19 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { usePathname } from "next/navigation";
 import {
   RotateCcw,
   Plus,
+  ShieldAlert,
+  Loader2,
 } from "lucide-react";
 import { TableConfig, TableColumn } from "@/global-config/types/tableConfig";
 import TablePagination from "@/components/ui/TablePagination";
 import TableSearch from "@/components/ui/TableSearch";
 import FormModal from "@/components/setup/FormModal";
 import ToastManager from "@/components/setup/ToastManager";
+import { usePermission, getFeatureFromPath } from "@/hooks/usePermission";
 
 export interface PageBuilderProps {
   tableConfig: TableConfig;
@@ -24,7 +28,7 @@ export interface PageBuilderProps {
 export default function PageBuilder(props: PageBuilderProps) {
   const tableConfig = props.tableConfig;
   const formConfig = props.formConfig;
-  const formFieldsConfig =
+  const rawFormFieldsConfig =
     props.formFieldsConfig ||
     formConfig?.fields ||
     (Array.isArray(formConfig) ? formConfig : []);
@@ -69,6 +73,12 @@ export default function PageBuilder(props: PageBuilderProps) {
     [ctx]
   );
 
+  const formFieldsConfig = useMemo(() => {
+    return typeof rawFormFieldsConfig === "function"
+      ? rawFormFieldsConfig(editingItem, renderHelpers)
+      : rawFormFieldsConfig;
+  }, [rawFormFieldsConfig, editingItem, renderHelpers]);
+
   // Top Add Button click handler: uses tableConfig.onClick if specified, otherwise defaults to openCreateModal
   const handleAddClick = () => {
     setActiveActionSubmit(null);
@@ -84,8 +94,17 @@ export default function PageBuilder(props: PageBuilderProps) {
       }
     }
 
+    const defaults: Record<string, any> = {};
+    if (Array.isArray(formFieldsConfig)) {
+      formFieldsConfig.forEach((f: any) => {
+        if (f?.name && f?.defaultValue !== undefined) {
+          defaults[f.name] = f.defaultValue;
+        }
+      });
+    }
+
     if (openCreateModal) {
-      openCreateModal();
+      openCreateModal(defaults);
     }
   };
 
@@ -106,13 +125,20 @@ export default function PageBuilder(props: PageBuilderProps) {
     return handleSubmit;
   }, [activeActionSubmit, tableConfig.onSubmit, handleSubmit, ctx]);
 
-  // Resolve Add Button visibility (defaults to true unless explicitly set to false)
+  const pathname = usePathname();
+  const { can, isSuperAdmin, isLoading: isAuthLoading } = usePermission();
+  const feature = props.feature || tableConfig.feature || getFeatureFromPath(pathname);
+
+  // Resolve Add Button visibility (defaults to true unless explicitly set to false, and requires .create permission)
   const isAddButtonVisible = useMemo(() => {
+    if (!isSuperAdmin && feature && !can(`${feature}.create`)) {
+      return false;
+    }
     if (tableConfig.addButtonVisibility === false) return false;
     if (typeof tableConfig.addButtonVisibility === "function") {
       return Boolean(tableConfig.addButtonVisibility(ctx));
     }
-    if (tableConfig.addButtonVisibility === true) return true;
+    if (tableConfig.addButtonVisibility === true) return Boolean(tableConfig.addButtonLabel);
 
     if (tableConfig.visibility === false) return false;
     if (typeof tableConfig.visibility === "function") {
@@ -120,10 +146,10 @@ export default function PageBuilder(props: PageBuilderProps) {
     }
     if (typeof tableConfig.visibility === "object" && tableConfig.visibility !== null) {
       if (tableConfig.visibility.addButton === false) return false;
-      if (tableConfig.visibility.addButton === true) return true;
+      if (tableConfig.visibility.addButton === true) return Boolean(tableConfig.addButtonLabel);
     }
-    return true;
-  }, [tableConfig.addButtonVisibility, tableConfig.visibility, ctx]);
+    return Boolean(tableConfig.addButtonLabel);
+  }, [tableConfig.addButtonVisibility, tableConfig.visibility, tableConfig.addButtonLabel, ctx, isSuperAdmin, feature, can]);
 
   // Resolve Search visibility (defaults to true unless explicitly set to false)
   const isSearchVisible = useMemo(() => {
@@ -147,7 +173,7 @@ export default function PageBuilder(props: PageBuilderProps) {
   // Extract react-hook-form helpers from form instance if sent
   const form = ctx.form;
   const register = form?.register || ctx.register;
-  const errors = form?.formState?.errors || ctx.errors || {};
+  const errors = ctx.errors || form?.formState?.errors || {};
   const formData = form?.watch ? form.watch() : ctx.formData || {};
 
   // Item resolution driven by responseKey or backend response
@@ -162,9 +188,9 @@ export default function PageBuilder(props: PageBuilderProps) {
     return Array.isArray(raw) ? raw : [];
   }, [apiResponse, ctx, responseKey]);
 
-  const renderCellContent = (col: TableColumn, item: any) => {
+  const renderCellContent = (col: TableColumn, item: any, idx?: number) => {
     if (col.render) {
-      return col.render(item, renderHelpers);
+      return col.render(item, renderHelpers, idx);
     }
 
     const val = item[col.key];
@@ -175,16 +201,44 @@ export default function PageBuilder(props: PageBuilderProps) {
     );
   };
 
+  const canView = isSuperAdmin || (feature ? can(`${feature}.view`) : true);
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <span className="text-sm text-slate-500 font-semibold">Loading...</span>
+      </div>
+    );
+  }
+
+  if (!canView) {
+    return (
+      <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-3 max-w-lg mx-auto mt-12 shadow-sm">
+        <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 mx-auto flex items-center justify-center font-bold">
+          <ShieldAlert className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-bold text-slate-900">Access Restricted</h2>
+        <p className="text-xs text-slate-500 font-medium">
+          You do not have permission to view this section ({feature}.view). Please contact your administrator.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2.5 w-full pb-4 animate-in fade-in duration-150 select-none">
+    <div className="flex flex-col flex-1 min-h-0 h-full w-full gap-2.5 animate-in fade-in duration-150 select-none">
       <ToastManager
         successMessage={successMessage}
         errorMessage={errorMessage}
         setSuccessMessage={ctx.setSuccessMessage}
         setErrorMessage={ctx.setErrorMessage}
       />
+      {/* Optional Before Table / Custom Header Banner */}
+      {typeof props.beforeTable === "function" ? props.beforeTable(renderHelpers) : props.beforeTable}
+
       {/* Control & Header Strip Driven by Config */}
-      <div className="bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+      <div className="shrink-0 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3">
           <div>
             <h1 className="text-sm font-black text-slate-900 leading-tight">
@@ -197,6 +251,12 @@ export default function PageBuilder(props: PageBuilderProps) {
         </div>
 
         <div className="flex items-center gap-2 grow sm:grow-0 justify-end">
+          {/* Custom Filter Controls / Header Actions */}
+          {tableConfig.filterComponent && (
+            <tableConfig.filterComponent {...renderHelpers} />
+          )}
+          {typeof props.filterControls === "function" ? props.filterControls(renderHelpers) : props.filterControls}
+
           {/* Reusable Table Search Component */}
           {isSearchVisible && (
             <TableSearch
@@ -230,15 +290,15 @@ export default function PageBuilder(props: PageBuilderProps) {
       </div>
 
       {/* Compact Data Table Driven By Config & State */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto max-h-[calc(100vh-230px)]">
+      <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
+        <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left border-collapse min-w-max">
             <thead className="sticky top-0 z-10">
               <tr className="bg-slate-100 border-b border-slate-200 text-slate-800">
                 {tableConfig.columns.map((col) => (
                   <th
                     key={col.key}
-                    className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider whitespace-nowrap ${
+                    className={`px-2.5 py-1.5 text-[9.5px] font-black uppercase tracking-wider whitespace-nowrap ${
                       col.key === "actions" ? "text-right" : ""
                     }`}
                   >
@@ -250,7 +310,7 @@ export default function PageBuilder(props: PageBuilderProps) {
             <tbody className="divide-y divide-slate-200/70">
               {loading && displayItems.length === 0 ? (
                 <tr>
-                  <td colSpan={tableConfig.columns.length} className="px-3 py-8 text-center text-xs font-bold text-slate-500 whitespace-nowrap">
+                  <td colSpan={tableConfig.columns.length} className="px-3 py-16 text-center text-xs font-bold text-slate-500 whitespace-nowrap">
                     <div className="flex items-center justify-center gap-2">
                       <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
                       Loading records from database...
@@ -259,7 +319,7 @@ export default function PageBuilder(props: PageBuilderProps) {
                 </tr>
               ) : displayItems.length === 0 ? (
                 <tr>
-                  <td colSpan={tableConfig.columns.length} className="px-3 py-8 text-center text-xs font-bold text-slate-600 whitespace-nowrap">
+                  <td colSpan={tableConfig.columns.length} className="px-3 py-16 text-center text-xs font-bold text-slate-600 whitespace-nowrap">
                     {tableConfig.emptyMessage}
                   </td>
                 </tr>
@@ -272,11 +332,11 @@ export default function PageBuilder(props: PageBuilderProps) {
                     {tableConfig.columns.map((col) => (
                       <td
                         key={col.key}
-                        className={`px-3 py-1.5 whitespace-nowrap ${
+                        className={`px-2.5 py-1.5 whitespace-nowrap ${
                           col.key === "actions" ? "text-right" : ""
                         }`}
                       >
-                        {renderCellContent(col, item)}
+                        {renderCellContent(col, item, idx)}
                       </td>
                     ))}
                   </tr>
@@ -287,16 +347,18 @@ export default function PageBuilder(props: PageBuilderProps) {
         </div>
 
         {/* Reusable Table Pagination Component */}
-        <TablePagination
-          page={page}
-          setPage={setPage}
-          perPage={perPage}
-          setPerPage={setPerPage}
-          apiResponse={apiResponse}
-          displayCount={displayItems.length}
-          loading={loading}
-          refetch={refetch}
-        />
+        <div className="shrink-0">
+          <TablePagination
+            page={page}
+            setPage={setPage}
+            perPage={perPage}
+            setPerPage={setPerPage}
+            apiResponse={apiResponse}
+            displayCount={displayItems.length}
+            loading={loading}
+            refetch={refetch}
+          />
+        </div>
       </div>
 
       {/* Modal Form Popup Component */}

@@ -9,9 +9,13 @@ import PaymentCollectionChart from "@/components/dashboard/PaymentCollectionChar
 import RenewalReminderChart from "@/components/dashboard/RenewalReminderChart";
 import DashboardBreakdownTable from "@/components/dashboard/DashboardBreakdownTable";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
-import { RefreshCw, RotateCcw } from "lucide-react";
+import { RefreshCw, RotateCcw, ShieldAlert, Loader2 } from "lucide-react";
+import { usePermission } from "@/hooks/usePermission";
 
 export default function DashboardPage() {
+  const { can, isSuperAdmin, isLoading: isAuthLoading } = usePermission();
+  const canView = isSuperAdmin || can("dashboard.view");
+
   const [period, setPeriod] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -35,6 +39,34 @@ export default function DashboardPage() {
     setStartDate("");
     setEndDate("");
   };
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        <span className="text-sm text-slate-500 font-semibold">Loading dashboard...</span>
+      </div>
+    );
+  }
+
+  if (!canView) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-350">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-3 max-w-lg mx-auto mt-12 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-500 mx-auto flex items-center justify-center font-bold">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-slate-900">
+            Access Restricted
+          </h2>
+          <p className="text-xs text-slate-500 font-medium">
+            You do not have permission to view the Dashboard (dashboard.view).
+            Please contact your administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -118,7 +150,9 @@ export default function DashboardPage() {
               disabled={loading}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold shadow-xs transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-white" : ""}`} />
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin text-white" : ""}`}
+              />
               <span>{loading ? "Refreshing..." : "Refresh Stats"}</span>
             </button>
           </div>

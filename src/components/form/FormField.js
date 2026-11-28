@@ -3,6 +3,7 @@ import TextInput from "./fields/TextInput";
 import SelectInput from "./fields/SelectInput";
 import TextareaInput from "./fields/TextareaInput";
 import RichTextareaInput from "./fields/RichTextareaInput";
+import BillNoInput from "./fields/BillNoInput";
 import * as LucideIcons from "lucide-react";
 
 export default function FormField({
@@ -16,7 +17,7 @@ export default function FormField({
   onOptionSelect,
   ...props
 }) {
-  const {
+  let {
     name,
     label,
     type,
@@ -35,6 +36,13 @@ export default function FormField({
     searchKey,
     onSearch,
   } = field;
+
+  if (typeof label === "function") {
+    label = label(watch);
+  }
+  if (typeof placeholder === "function") {
+    placeholder = placeholder(watch);
+  }
 
   // 0. Check hidden condition
   if (field.hidden) {
@@ -58,7 +66,8 @@ export default function FormField({
     }
   }
 
-  const validationRules = required ? { required: `${label} is required` } : {};
+  const isRequired = typeof required === "function" ? (typeof watch === "function" ? required(watch) : false) : !!required;
+  const validationRules = isRequired ? { required: `${label} is required` } : {};
   const staticOptions = options || field.options || [];
 
   let inputContent = null;
@@ -188,6 +197,18 @@ export default function FormField({
       );
       break;
 
+    case "heading":
+    case "subheading":
+      inputContent = (
+        <div className="pt-3 pb-1 border-b border-slate-100 mb-2">
+          <span className="text-xs font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1.5">
+            <span className="w-1 h-2.5 bg-blue-600 rounded-full"></span>
+            {label}
+          </span>
+        </div>
+      );
+      break;
+
     case "checkbox":
       const { onChange: checkOnChange, ...checkRegister } = register(name, validationRules);
       inputContent = (
@@ -282,6 +303,7 @@ export default function FormField({
 
     case "radio":
       const { onChange: radioOnChange, ...radioRegister } = register(name, validationRules);
+      const radioCurrentValue = typeof watch === "function" ? watch(name) : (field.defaultValue || staticOptions[0]?.value);
       inputContent = (
         <div className="space-y-1 py-1">
           {label && (
@@ -290,7 +312,7 @@ export default function FormField({
               {required && <span className="text-red-500 ml-1">*</span>}
             </span>
           )}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-4 pt-1">
             {staticOptions.map((opt) => (
               <label
                 key={opt.value}
@@ -299,6 +321,7 @@ export default function FormField({
                 <input
                   type="radio"
                   value={opt.value}
+                  checked={radioCurrentValue === opt.value}
                   className="w-3.5 h-3.5 text-blue-600 focus:ring-blue-500 border-slate-300"
                   {...radioRegister}
                   onChange={(e) => {
@@ -324,16 +347,56 @@ export default function FormField({
       );
       break;
 
+    case "bill_no":
+      inputContent = (
+        <BillNoInput
+          label={label}
+          name={name}
+          placeholder={placeholder}
+          required={isRequired}
+          readOnly={readOnly}
+          prefix={field.prefix}
+          module={field.module}
+          hookData={hookData}
+          register={register}
+          validationRules={validationRules}
+          error={errors[name]}
+          {...props}
+        />
+      );
+      break;
+
     default:
+      if (name === "bill_no") {
+        inputContent = (
+          <BillNoInput
+            label={label}
+            name={name}
+            placeholder={placeholder}
+            required={isRequired}
+            readOnly={readOnly}
+            prefix={field.prefix}
+            module={field.module}
+            hookData={hookData}
+            register={register}
+            validationRules={validationRules}
+            error={errors[name]}
+            {...props}
+          />
+        );
+        break;
+      }
       const { onChange: formOnChange, ...restRegister } = register(name, validationRules);
       inputContent = (
         <TextInput
           label={label}
           type={type}
+          max={field.max}
           step={step}
           placeholder={placeholder}
           readOnly={readOnly}
           className={className}
+          align={field.align}
           {...restRegister}
           onChange={(e) => {
             formOnChange(e);

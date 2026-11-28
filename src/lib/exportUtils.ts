@@ -67,7 +67,7 @@ export function exportToPDF(reportTitle: string, columns: any[] = [], rows: any[
     <!DOCTYPE html>
     <html>
       <head>
-        <title>${reportTitle} - Republic Insurance Limited</title>
+        <title>${reportTitle} - Republic Insurance PLC</title>
         <style>
           body { font-family: Arial, sans-serif; margin: 30px; color: #0F172A; }
           .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1E3A8A; padding-bottom: 15px; margin-bottom: 20px; }
@@ -86,7 +86,7 @@ export function exportToPDF(reportTitle: string, columns: any[] = [], rows: any[
       <body>
         <div class="header">
           <div>
-            <div class="company-title">REPUBLIC INSURANCE LIMITED</div>
+            <div class="company-title">Republic Insurance PLC</div>
             <div class="report-title">${reportTitle}</div>
           </div>
           <div class="meta">
@@ -107,7 +107,7 @@ export function exportToPDF(reportTitle: string, columns: any[] = [], rows: any[
         </table>
 
         <div class="footer">
-          Republic Insurance Limited • Official Executive Management Report
+          Republic Insurance PLC • Official Executive Management Report
         </div>
 
         <script>

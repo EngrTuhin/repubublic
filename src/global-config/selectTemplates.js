@@ -83,11 +83,23 @@ export const branchSearchTemplate = (res) => {
 
 export const certificateTypeSearchTemplate = (res) => {
   if (!Array.isArray(res)) return [];
-  return res.map((item) => ({
-    label: `${item?.name ?? ""}`,
-    value: String(item?.name ?? ""),
-    raw: item,
-  }));
+  return res.map((item) => {
+    const rawName = String(item?.name ?? "");
+    const isLiability =
+      rawName.toLowerCase().includes("act") ||
+      rawName.toLowerCase().includes("liability");
+    const displayLabel = isLiability
+      ? "Liability"
+      : rawName.toLowerCase().includes("comp")
+        ? "Comprehensive"
+        : rawName;
+
+    return {
+      label: displayLabel,
+      value: String(rawName),
+      raw: item,
+    };
+  });
 };
 
 export const limitationUseSearchTemplate = (res) => {
