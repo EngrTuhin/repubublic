@@ -9,7 +9,7 @@ export const tableConfig = {
   description: "Manage personal accident insurance proposals.",
   searchPlaceholder: "Search by occupation, bill no, or ID...",
   addButtonLabel: "New PA Policy",
-  addButtonVisibility: true,
+  addButtonVisibility: false,
   onClick: () => {
     if (typeof window !== "undefined") {
       window.location.href = "/underwriting/personal-accident/new";

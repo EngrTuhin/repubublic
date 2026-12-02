@@ -9,7 +9,7 @@ export const tableConfig = {
   description: "Manage overseas mediclaim insurance proposals.",
   searchPlaceholder: "Search by insured name, passport, country or bill no...",
   addButtonLabel: "New OMP Policy",
-  addButtonVisibility: true,
+  addButtonVisibility: false,
   onClick: () => {
     if (typeof window !== "undefined") {
       window.location.href = "/underwriting/omp/new";

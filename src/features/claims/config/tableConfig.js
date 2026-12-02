@@ -24,7 +24,7 @@ export const tableConfig = {
   description: "Review, inspect, update status, approve/reject documents, and manage insurance claims.",
   searchPlaceholder: "Search claim no, insured name, policy no, mobile...",
   addButtonLabel: "New Claim",
-  addButtonVisibility: true,
+  addButtonVisibility: false,
   onClick: () => {
     if (typeof window !== "undefined") {
       window.location.href = "/claims/new";

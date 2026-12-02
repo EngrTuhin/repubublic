@@ -306,7 +306,9 @@ function SystemSettingsContent() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
         <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-        <span className="text-sm text-slate-500 font-semibold">Loading settings...</span>
+        <span className="text-sm text-slate-500 font-semibold">
+          Loading settings...
+        </span>
       </div>
     );
   }
@@ -840,7 +842,7 @@ function SystemSettingsContent() {
                 </div>
 
                 {/* Policy Number Settings */}
-                <div className="p-4 border border-gray-200 rounded-lg space-y-3 bg-gray-50/50">
+                {/* <div className="p-4 border border-gray-200 rounded-lg space-y-3 bg-gray-50/50">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-gray-900">
                       Policy Number
@@ -875,7 +877,7 @@ function SystemSettingsContent() {
                       />
                     </div>
                   </div>
-                </div>
+                </div> */}
 
                 {/* Certificate Number Settings */}
                 <div className="p-4 border border-gray-200 rounded-lg space-y-3 bg-gray-50/50">

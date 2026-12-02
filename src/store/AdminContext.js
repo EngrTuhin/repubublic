@@ -1,13 +1,26 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 
+const SESSION_FLAG_KEY = "active_browser_session";
 const AdminContext = createContext(null);
 
 export function AdminProvider({ children }) {
   const { data: session, status } = useSession();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    const hasSessionCookie = document.cookie
+      .split("; ")
+      .some((c) => c === `${SESSION_FLAG_KEY}=1`);
+
+    if (status === "authenticated" && !hasSessionCookie) {
+      setIsLoggingOut(true);
+      signOut({ callbackUrl: "/" });
+    }
+  }, [status]);
 
   const currentUser = session?.user
     ? {
@@ -43,11 +56,16 @@ export function AdminProvider({ children }) {
   };
 
   const logout = () => {
+    document.cookie = `${SESSION_FLAG_KEY}=; path=/; max-age=0; SameSite=Lax`;
     signOut({ callbackUrl: "/" });
   };
 
   const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
   const closeSidebar = () => setIsSidebarOpen(false);
+
+  if (isLoggingOut) {
+    return null;
+  }
 
   return (
     <AdminContext.Provider
